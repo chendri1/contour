@@ -474,7 +474,7 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
 .brand { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; min-width: 0; }
 .mark { font-family: var(--display); font-weight: 700; font-size: 1.15rem; letter-spacing: .24em; text-transform: uppercase; }
 .mark::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--terra); margin-right: 10px; vertical-align: 2px; }
-.today, .top .who, .top .updated { color: var(--muted); font-size: .85rem; margin: 0; }
+.top .today, .top .who, .top .updated { color: var(--muted); font-size: .85rem; margin: 0; }
 .top .who::before { display: none; }
 .top .actions { display: flex; gap: 8px; align-items: center; }
 .ib { width: 38px; height: 38px; border-radius: 11px; border: 1px solid var(--line); background: transparent; color: var(--muted); display: grid; place-items: center; position: relative; cursor: pointer; padding: 0; }
@@ -512,7 +512,7 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
 .more-menu { display: none !important; }
 @media (max-width: 700px) {
   .wrap { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
-  .today, .top .who { display: none; }
+  .top .today, .top .who { display: none; }
   .top .updated { flex-basis: 100%; font-size: .78rem; }
   .ib { width: 36px; height: 36px; }
   .tabs { position: fixed; top: auto; left: 0; right: 0; bottom: 0; margin: 0; border-bottom: 0; border-top: 1px solid var(--line); padding: 6px 4px calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 30; gap: 0; overflow: visible; justify-content: space-around; background: color-mix(in srgb, var(--bg) 94%, transparent); }
@@ -1069,7 +1069,7 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
   }
 
   /* ---------- Garmin Connect Personal API (via serve.py of een Cloudflare Worker) ---------- */
-  let GTOKEN = null, GNOTE = '';
+  let GTOKEN = null, GNOTE = '', GDETAIL = '';
   // Op je computer via serve.py (/garmin), anders via het doorgeefluik dat je zelf instelt.
   const DEFAULT_GPROXY = 'https://garmin-doorgeefluik.chaichen.workers.dev';
   const gBase = () => { if (isLocalServer()) return '/garmin'; const u = (S.gproxy || DEFAULT_GPROXY).trim().replace(/\/+$/, ''); if (!/^https:\/\//.test(u)) throw new Error('GARMIN_PROXY'); return u; };
@@ -1080,9 +1080,15 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
     catch (e) { if (e.message === 'GARMIN_PROXY') throw e; throw new Error(isLocalServer() ? 'NETWORK_PROXY' : 'GARMIN_PROXYDOWN'); }
     if (r.status === 404 || r.status === 501 || r.status === 405) throw new Error(isLocalServer() ? 'GARMIN_OLDSERVE' : 'GARMIN_PROXYBAD');
     if (r.status === 403 && /website mag dit/.test(await r.clone().text().catch(() => ''))) throw new Error('GARMIN_ORIGIN');
-    if (r.status === 400 || r.status === 401 || r.status === 403) throw new Error('GAUTH');
     if (r.status === 429) throw new Error('RATE');
-    if (!r.ok) throw new Error('GARMIN_DOWN');
+    if (!r.ok) {
+      // Onderscheid: een echte weigering van de key, of een blokkade (webpagina in plaats van een API-antwoord).
+      const body = await r.text().catch(() => ''), html = /<html|<!doctype|cloudflare|access denied|akamai|captcha/i.test(body);
+      GDETAIL = `HTTP ${r.status}${body ? ': ' + body.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) : ''}`;
+      if (html) throw new Error('GARMIN_BLOCKED');
+      if (r.status === 400 || r.status === 401 || r.status === 403) throw new Error('GAUTH');
+      throw new Error('GARMIN_DOWN');
+    }
     let t = (await r.text()).trim();
     try { const j = JSON.parse(t); t = typeof j === 'string' ? j : j.access_token || j.accessToken || j.token || t; } catch (e) { /* platte tekst */ }
     t = String(t).replace(/^"|"$/g, '');
@@ -1143,7 +1149,7 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
   // Datumvakken van maximaal n dagen, nieuwste eerst.
   function chunks(from, to, n) { const out = []; let end = parseDay(to); const first = parseDay(from);
     while (end >= first) { const st = new Date(end); st.setDate(st.getDate() - n + 1); out.push([iso(st < first ? first : st), iso(end)]); end = new Date(st); end.setDate(end.getDate() - 1); } return out; }
-  async function pool(tasks, n = 3) { const res = []; let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < tasks.length) { const k = i++; try { res[k] = await tasks[k](); } catch (e) { if (['GAUTH', 'NETWORK_PROXY', 'GARMIN_PROXY', 'GARMIN_PROXYDOWN', 'GARMIN_PROXYBAD', 'GARMIN_OLDSERVE', 'GARMIN_ORIGIN'].includes(e.message)) throw e; res[k] = null; } } })); return res; }
+  async function pool(tasks, n = 3) { const res = []; let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < tasks.length) { const k = i++; try { res[k] = await tasks[k](); } catch (e) { if (['GAUTH', 'NETWORK_PROXY', 'GARMIN_PROXY', 'GARMIN_PROXYDOWN', 'GARMIN_PROXYBAD', 'GARMIN_OLDSERVE', 'GARMIN_ORIGIN', 'GARMIN_BLOCKED'].includes(e.message)) throw e; res[k] = null; } } })); return res; }
   async function gWellness(forceFull) {
     let cache = null;
     if (!forceFull) try { cache = JSON.parse(localStorage.getItem(GWELSTORE) || 'null'); if (cache?.v !== 1) cache = null; } catch (e) { cache = null; }
@@ -2711,7 +2717,8 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
 
   /* ---------- flow ---------- */
   const garminMsg = (code) => ({
-      GAUTH: 'Garmin weigert deze key. Controleer of je de hele Personal API-key hebt geplakt en of hij nog geldig is (je kiest de geldigheid bij het aanmaken).',
+      GAUTH: 'Garmin weigert deze key. Controleer of je de hele Personal API-key hebt geplakt (zonder spaties) en of hij nog geldig is.',
+      GARMIN_BLOCKED: 'Garmin blokkeert het verzoek via het doorgeefluik (je krijgt een webpagina terug in plaats van een antwoord). Probeer het via serve.py op je computer; werkt het daar wel, dan ligt het aan de Cloudflare Worker.',
       GARMIN_PROXY: 'Vul het adres van je Garmin-doorgeefluik in (je Cloudflare Worker, begint met https://). Op je computer via serve.py is dat niet nodig.',
       GARMIN_PROXYDOWN: 'Het Garmin-doorgeefluik is niet bereikbaar. Controleer het adres van je Cloudflare Worker en of hij is gepubliceerd (Deploy).',
       GARMIN_PROXYBAD: 'Het Garmin-doorgeefluik antwoordt niet zoals verwacht. Controleer of de code van garmin-worker.js in je Worker staat en gepubliceerd is.',
@@ -2720,7 +2727,7 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
       GARMIN_DOWN: 'Garmin gaf een fout terug. Probeer het later opnieuw.',
       NETWORK_PROXY: 'Garmin is niet bereikbaar via serve.py.',
       NOGKEY: 'Vul eerst je Garmin-key in.',
-    }[code] || 'Garmin is nu niet bereikbaar.');
+    }[code] || 'Garmin is nu niet bereikbaar.') + (GDETAIL && /GAUTH|GARMIN_BLOCKED|GARMIN_DOWN/.test(code) ? ` (Garmin antwoordde: ${GDETAIL})` : '');
   function showError(code) {
     if (/^(GAUTH|GARMIN_|NOGKEY)/.test(code) || (S.source === 'garmin' && code === 'NETWORK_PROXY')) { $('error').textContent = garminMsg(code); $('error').hidden = false; return; }
     const msg = {
@@ -2775,7 +2782,7 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
   $('sourceInput').addEventListener('change', showSource);
   $('gkeyInput').addEventListener('input', showSource);
   $('connectBtn').addEventListener('click', () => {
-    S.source = $('sourceInput').value; S.gkey = $('gkeyInput').value.trim(); S.gproxy = $('gproxyInput').value.trim(); GTOKEN = null;
+    S.source = $('sourceInput').value; S.gkey = $('gkeyInput').value.replace(/\s+/g, '').replace(/[\u200B-\u200D\uFEFF]/g, ''); S.gproxy = $('gproxyInput').value.trim(); GTOKEN = null;
     if (S.source === 'garmin') {
       S.refreshMin = +$('refreshInput').value; S.remember = $('rememberInput').checked; S.mode = 'api'; S.csvOnly = false;
       if (!S.gkey) { $('error').textContent = 'Vul eerst je Garmin-key in.'; $('error').hidden = false; $('gkeyInput').focus(); return; }
