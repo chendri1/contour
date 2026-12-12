@@ -1116,10 +1116,20 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
     [/squash/, 'Squash'], [/padel/, 'Padel'], [/tennis/, 'Tennis'], [/skat/, 'IceSkate'], [/ski/, 'AlpineSki'], [/hiit|cardio|fitness_equipment|elliptical|stair/, 'Workout']];
   const gType = (k = '') => (GTYPES.find(([re]) => re.test(k)) || [])[1] || k.replace(/(^|_)(\w)/g, (_, __, c) => c.toUpperCase()) || 'Workout';
   const gStamp = (v) => v ? String(v).replace(' ', 'T').slice(0, 19) : null;
+  // Garmins movingDuration telt alleen de tijd dat je (volgens GPS of versnelling) "onderweg" bent.
+  // Bij squash, padel, kracht, yoga e.d. is dat vaak maar een paar minuten. Neem dan de getimede duur,
+  // net als intervals.icu doet. Alleen bij afstandssporten met echte afstand telt de bewegingstijd.
+  const G_MOVESPORTS = /Run|Ride|Walk|Hike|Swim|Rowing|Kayaking|IceSkate|AlpineSki/;
+  function gMoving(g, type) {
+    const dur = g.duration || g.elapsedDuration || 0, mov = g.movingDuration || 0;
+    if (!mov) return dur;
+    if (!G_MOVESPORTS.test(type) || !(g.distance > 0)) return dur;
+    return mov < 0.5 * dur ? dur : mov;   // onwaarschijnlijk korte bewegingstijd: getimede duur aanhouden
+  }
   function gAct(g) {
     const type = gType(g.activityType?.typeKey), zones = [1, 2, 3, 4, 5].map((i) => g['hrTimeInZone_' + i]);
     const o = { id: String(g.activityId), start_date: g.startTimeGMT ? gStamp(g.startTimeGMT) + 'Z' : null, start_date_local: gStamp(g.startTimeLocal), type, name: g.activityName || '',
-      moving_time: Math.round(g.movingDuration || g.duration || 0), elapsed_time: Math.round(g.elapsedDuration || g.duration || 0), distance: g.distance || 0,
+      moving_time: Math.round(gMoving(g, type)), elapsed_time: Math.round(g.elapsedDuration || g.duration || 0), distance: g.distance || 0,
       total_elevation_gain: g.elevationGain, average_heartrate: g.averageHR, max_heartrate: g.maxHR, icu_training_load: g.activityTrainingLoad != null ? Math.round(g.activityTrainingLoad) : null,
       icu_average_watts: g.avgPower, icu_weighted_avg_watts: g.normPower, average_speed: g.averageSpeed, calories: g.calories, source: 'GARMIN',
       commute: g.eventType?.typeKey === 'transportation' || undefined, trainer: /Virtual/.test(type) || undefined,
@@ -1131,7 +1141,7 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
   }
   async function gActivities(forceFull) {
     let cache = null;
-    if (!forceFull) try { cache = JSON.parse(localStorage.getItem(GACTSTORE) || 'null'); if (cache?.v !== 1) cache = null; } catch (e) { cache = null; }
+    if (!forceFull) try { cache = JSON.parse(localStorage.getItem(GACTSTORE) || 'null'); if (cache?.v !== 2) cache = null; } catch (e) { cache = null; }
     const fresh = cache && Date.now() - cache.full < 24 * 3600e3, from = fresh ? iso(daysAgo(45)) : null, out = [];
     if (!fresh) $('updated').textContent = 'Je Garmin-geschiedenis ophalen, dit kan even duren…';
     for (let start = 0, page = 0; page < 300; page++, start += 100) {
@@ -1143,7 +1153,7 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
       if (list.length < 100) break;
     }
     const acts = fresh ? [...out, ...cache.acts.filter((a) => a.start_date_local.slice(0, 10) < from)] : out;
-    try { localStorage.setItem(GACTSTORE, JSON.stringify({ v: 1, full: fresh ? cache.full : Date.now(), acts })); } catch (e) { /* te groot: dan zonder cache */ }
+    try { localStorage.setItem(GACTSTORE, JSON.stringify({ v: 2, full: fresh ? cache.full : Date.now(), acts })); } catch (e) { /* te groot: dan zonder cache */ }
     return acts;
   }
   // Datumvakken van maximaal n dagen, nieuwste eerst.
