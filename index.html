@@ -555,6 +555,33 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
 .read-connect { max-width: 62ch; } .read-connect code, .rb-debug code { font-size: .82rem; word-break: break-all; }
 .rb-debug summary { color: var(--muted); font-size: .85rem; cursor: pointer; }
 @media (max-width: 760px) { .read-top { grid-template-columns: 1fr; } }
+/* lezen: overzicht, kalender, slaap, tip */
+.read-h { font-family: var(--display); font-size: .82rem; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); margin: 30px 0 10px; }
+.read-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.read-stats.two-up { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.read-stats div { padding: 12px 14px; border-left: 1px solid var(--line); } .read-stats div:first-child { border-left: 0; padding-left: 0; }
+.read-stats dt { color: var(--muted); font-size: .85rem; }
+.read-stats dd { margin: 0; font-family: var(--display); font-size: 1.9rem; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.read-stats dd small { display: block; font-family: var(--body); font-size: .82rem; color: var(--muted); font-weight: 400; }
+.read-calwrap { display: grid; grid-template-columns: minmax(220px, 320px) 1fr; gap: 14px 32px; align-items: start; }
+.read-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; max-width: 300px; }
+.read-cal .hd { font-size: .72rem; color: var(--muted); text-align: center; }
+.rc { aspect-ratio: 1; border-radius: 4px; display: grid; place-items: center; background: var(--surface2); }
+.rc.rest { background: color-mix(in srgb, var(--walk) 40%, var(--surface)); }
+.rc.fut { background: transparent; border: 1px dashed var(--line); }
+.rc.upd { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.rc i { width: var(--s); height: var(--s); border-radius: 50%; background: var(--ink); opacity: .85; }
+.read-tip { border-left: 4px solid var(--walk); background: var(--surface); padding: 10px 14px; border-radius: 6px; margin: 12px 0 0; max-width: 80ch; }
+.read-tip a { color: inherit; text-decoration-color: var(--walk); }
+@media (max-width: 700px) { .read-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .read-stats div:nth-child(3) { border-left: 0; padding-left: 0; } .read-stats div:nth-child(n+3) { border-top: 1px solid var(--line); } .read-calwrap { grid-template-columns: 1fr; } .read-cal { max-width: 280px; } }
+/* herstel: tabjes Vandaag / Trends / Lezen */
+.subseg { margin: 0 0 22px; }
+.subseg button { font-size: 1rem; padding: 6px 16px; }
+#herstel[data-view="vandaag"] [data-sub]:not([data-sub="vandaag"]),
+#herstel[data-view="trends"] [data-sub]:not([data-sub="trends"]),
+#herstel[data-view="lezen"] [data-sub]:not([data-sub="lezen"]) { display: none; }
+@media (max-width: 700px) { .subseg { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 15; box-shadow: 0 8px 14px -10px rgba(0, 0, 0, .9); } }
+.rb-title a, .rb-note a { color: inherit; text-decoration: none; } .rb-title a:hover, .rb-note a:hover { text-decoration: underline; text-decoration-color: var(--walk); }
 </style>
 </head>
 <body>
@@ -647,21 +674,22 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
     </section>
 
     <!-- HERSTEL -->
-    <section id="herstel" role="tabpanel" aria-labelledby="t-herstel" hidden>
+    <section id="herstel" role="tabpanel" aria-labelledby="t-herstel" data-view="vandaag" hidden>
       <p class="period-note">Hoe je herstelt, steeds vergeleken met je eigen gemiddelden. Dit zijn vuistregels, geen medisch advies.</p>
+      <div class="seg subseg" id="recSeg" role="group" aria-label="Onderdeel"><button type="button" data-view="vandaag">Vandaag</button><button type="button" data-view="trends">Trends</button><button type="button" data-view="lezen" hidden>Lezen</button></div>
       <div class="empty-tab" id="recEmpty" hidden><strong>Nog geen herstelgegevens</strong>intervals.icu heeft nog geen HRV, rustpols of slaap voor je. Koppel je horloge in intervals.icu om dit tabblad te vullen.</div>
-      <section class="panel" id="readySec"><div class="panel-head"><h2>Gereedheid vandaag</h2><p class="sub" id="readySub"></p></div><div class="ready" id="ready"></div>
+      <section class="panel" data-sub="vandaag" id="readySec"><div class="panel-head"><h2>Gereedheid vandaag</h2><p class="sub" id="readySub"></p></div><div class="ready" id="ready"></div><p class="read-tip" id="readTip" hidden></p>
         <p class="notice" style="margin-top:8px">De eigen rekenregel van dit dashboard, geen score van Garmin. Hij kijkt naar je nieuwste metingen, los van welke filter dan ook.</p></section>
-      <section class="panel" id="sleepSec" hidden><div class="panel-head"><h2>Slaaptekort</h2><p class="sub">Afgelopen 7 nachten tegenover je eigen gemiddelde</p></div><div class="bigrow" id="sleepDebt"></div></section>
-      <section class="panel" id="readSec" hidden><div class="panel-head"><h2>Lezen</h2><p class="sub">Je boeken uit Hardcover, alleen zichtbaar op dit apparaat</p></div><div id="readBody"></div></section>
-      <section class="panel" id="warnSec"><div class="panel-head"><h2>Waarschuwingstekens</h2><p class="sub">Afgelopen 7 dagen</p></div><p class="lede" id="warnText"></p><div class="warnrows" id="warnRows"></div>
+      <section class="panel" data-sub="vandaag" id="sleepSec" hidden><div class="panel-head"><h2>Slaaptekort</h2><p class="sub">Afgelopen 7 nachten tegenover je eigen gemiddelde</p></div><div class="bigrow" id="sleepDebt"></div></section>
+      <section class="panel" data-sub="lezen" id="readSec" hidden><div class="panel-head"><h2>Lezen</h2><p class="sub">Je boeken uit Hardcover, alleen zichtbaar op dit apparaat</p></div><div id="readBody"></div></section>
+      <section class="panel" data-sub="vandaag" id="warnSec"><div class="panel-head"><h2>Waarschuwingstekens</h2><p class="sub">Afgelopen 7 dagen</p></div><p class="lede" id="warnText"></p><div class="warnrows" id="warnRows"></div>
         <p class="notice" style="margin-top:8px" id="warnRule"></p></section>
-      <section class="panel" id="lvrSec"><div class="panel-head"><h2>Belasting tegenover herstel</h2><p class="sub">Belasting per dag per sport (staven) en je HRV van die nacht (lijn), laatste 8 weken</p></div><div class="chart-box mid"><canvas id="lvrChart"></canvas></div></section>
-      <section class="panel" id="wellSec"><div class="panel-head"><h2>Laatste metingen</h2><p class="sub">Vergeleken met het gemiddelde van de 7 dagen ervoor</p></div><div class="wellness" id="wellness"></div></section>
-      <section class="panel" id="weekRecSec"><div class="panel-head"><h2>Herstel per week</h2><p class="sub">Weekgemiddelden, laatste 12 weken; groen is beter dan je gemiddelde, oranje slechter</p></div><div class="table-scroll"><table class="rec-week" id="weekRec"></table></div></section>
-      <section class="panel" id="healthSec"><div class="panel-head"><h2>Verloop over een jaar</h2><div class="seg" id="healthSeg" role="group" aria-label="Meetwaarde"></div></div>
+      <section class="panel" data-sub="trends" id="lvrSec"><div class="panel-head"><h2>Belasting tegenover herstel</h2><p class="sub">Belasting per dag per sport (staven) en je HRV van die nacht (lijn), laatste 8 weken</p></div><div class="chart-box mid"><canvas id="lvrChart"></canvas></div></section>
+      <section class="panel" data-sub="vandaag" id="wellSec"><div class="panel-head"><h2>Laatste metingen</h2><p class="sub">Vergeleken met het gemiddelde van de 7 dagen ervoor</p></div><div class="wellness" id="wellness"></div></section>
+      <section class="panel" data-sub="trends" id="weekRecSec"><div class="panel-head"><h2>Herstel per week</h2><p class="sub">Weekgemiddelden, laatste 12 weken; groen is beter dan je gemiddelde, oranje slechter</p></div><div class="table-scroll"><table class="rec-week" id="weekRec"></table></div></section>
+      <section class="panel" data-sub="trends" id="healthSec"><div class="panel-head"><h2>Verloop over een jaar</h2><div class="seg" id="healthSeg" role="group" aria-label="Meetwaarde"></div></div>
         <p class="lede" id="healthText"></p><div class="chart-box mid"><canvas id="healthChart"></canvas></div></section>
-      <div class="two">
+      <div class="two" data-sub="trends">
         <section class="panel"><div class="panel-head"><h2>Rustdagen per week</h2><p class="sub">Laatste 12 weken</p></div><p class="lede" id="restText"></p><div class="chart-box short"><canvas id="restChart"></canvas></div></section>
         <section class="panel" id="zoneSec"><div class="panel-head"><h2>Rustig en hard</h2>
           <div class="seg" id="zoneSeg" role="group" aria-label="Sport"><button data-sport="all">Alles</button><button data-sport="ride">Fietsen</button><button data-sport="run">Lopen</button></div></div>
@@ -774,12 +802,12 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
   const STORE = 'icuDash.settings', KEYSTORE = 'icuDash.key', ACTSTORE = 'icuDash.activities', HISTSTORE = 'icuDash.history', GKEYSTORE = 'icuDash.gkey', GACTSTORE = 'icuDash.garminActs', GWELSTORE = 'icuDash.garminWell';
   const TABS = ['nu', 'herstel', 'fietsen', 'hardlopen', 'wandelen', 'records', 'sportmix'];
   const S = { source: 'icu', gkey: '', gproxy: '', key: '', athlete: '0', remember: false, days: 90, refreshMin: 30, mode: 'api', easyHR: 150, shoeKm: 800,
-              metric: 'hours', mix: 'pct', mixSport: 'all', otherSport: '', csvOnly: false, health: 'hrv', tab: 'nu', years: {}, heatOff: [], zoneSport: 'all', wkMode: '7d' };
+              metric: 'hours', mix: 'pct', mixSport: 'all', otherSport: '', csvOnly: false, health: 'hrv', tab: 'nu', years: {}, heatOff: [], zoneSport: 'all', wkMode: '7d', recView: 'vandaag' };
   let DATA = null, HISTCSV = null, timer = null, lastLoad = 0, dirty = new Set(TABS), GEAR = new Map(), GEARBYNAME = new Map(), GEARGUESS = new Map(), COMMUTE = new Map(), GEARNAMES = {}, GEARFILL = new Map(), GEARALIAS = new Map(), GEARDISPLAY = new Map(), MOVFIX = [];
   const charts = {};
 
   /* ---------- settings ---------- */
-  const PERSIST = ['source', 'gproxy', 'csvOnly', 'otherSport', 'mixSport', 'athlete', 'days', 'refreshMin', 'remember', 'easyHR', 'shoeKm', 'metric', 'mix', 'health', 'heatOff', 'zoneSport', 'wkMode'];
+  const PERSIST = ['source', 'gproxy', 'csvOnly', 'otherSport', 'mixSport', 'athlete', 'days', 'refreshMin', 'remember', 'easyHR', 'shoeKm', 'metric', 'mix', 'health', 'heatOff', 'zoneSport', 'wkMode', 'recView'];
   function loadSettings() {
     try {
       const s = JSON.parse(localStorage.getItem(STORE) || '{}');
@@ -1959,6 +1987,7 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
       : score <= -1 ? ['Normaal', '--warn', 'Niet alles is optimaal. Luister naar je lichaam en houd het liever rustig dan zwaar.']
       : ['Goed hersteld', '--good', 'Je herstelwaarden zijn in orde. Je lichaam is klaar voor training.'];
     $('readySub').textContent = day ? `Metingen van ${day === today ? 'vandaag' : 'gisteren'}` : 'Geen herstelmeting van vandaag of gisteren';
+    LAST_VERDICT = verdict[0]; renderReadTip();
     $('ready').innerHTML = `<div class="ready-head"><span class="k">Vandaag</span><span class="v" style="color:${css(verdict[1])}">${verdict[0]}</span><span class="n">${verdict[2]}</span></div><dl class="ready-parts" style="margin:0">${parts.join('')}</dl>`;
   }
   function renderLoadRecovery() {
@@ -2759,7 +2788,7 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
   const hcSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* opslag niet beschikbaar */ } };
   const hcRedirect = () => location.origin + location.pathname;
   const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  let HCDATA = hcGet(HC_DATA), hcBusy = false, hcTried = 0, hcErr = '';
+  let HCDATA = hcGet(HC_DATA)?.v === 2 ? hcGet(HC_DATA) : null, hcBusy = false, hcTried = 0, hcErr = '';
 
   async function hcLogin(clientId) {
     if (!clientId) { hcErr = 'Vul eerst de Client ID van je Hardcover-app in.'; renderLezen(); return; }
@@ -2787,6 +2816,7 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
       await hcTokenReq({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: hcRedirect(), client_id: on.clientId, code_verifier: pk.verifier });
       HCDATA = null; hcSet(HC_DATA, null); hcErr = '';
     } catch (e) { hcErr = e.message; }
+    S.recView = 'lezen';
     if (DATA) renderLezen();
   }
   async function hcToken() {
@@ -2816,54 +2846,74 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
     return j.data;
   }
   const HC_Q = `query Lezen($uid: Int!, $jaarStart: date!, $sinds: timestamptz!) {
-    bezig: user_books(where: {user_id: {_eq: $uid}, status_id: {_eq: 2}}, order_by: {updated_at: desc}) { book_id book { title pages image { url } } user_book_reads(order_by: {id: desc}, limit: 1) { progress progress_pages started_at } }
-    gelezen: user_books(where: {user_id: {_eq: $uid}, status_id: {_eq: 3}, last_read_date: {_gte: $jaarStart}}, order_by: {last_read_date: desc}) { last_read_date rating book { title pages } }
+    bezig: user_books(where: {user_id: {_eq: $uid}, status_id: {_eq: 2}}, order_by: {updated_at: desc}) { book_id book { title slug pages image { url } } user_book_reads(order_by: {id: desc}, limit: 1) { progress progress_pages started_at } }
+    gelezen: user_books(where: {user_id: {_eq: $uid}, status_id: {_eq: 3}, last_read_date: {_gte: $jaarStart}}, order_by: {last_read_date: desc}) { last_read_date rating book { title slug pages } }
     doelen: goals(where: {user_id: {_eq: $uid}, state: {_eq: "active"}, archived: {_eq: false}}, order_by: {end_date: asc}) { goal metric progress start_date end_date }
     dagboek: reading_journals(where: {user_id: {_eq: $uid}, event: {_eq: "progress_updated"}, action_at: {_gte: $sinds}}, order_by: {action_at: asc}, limit: 1000) { action_at book_id metadata book { pages } }
   }`;
   const hcNum = (v) => (v === null || v === undefined || v === '' || isNaN(+v) ? null : +v);
-  // De vorm van metadata bij een voortgangsupdate is niet gedocumenteerd; probeer de gangbare velden.
-  function hcPage(m, pages) {
+  // Pagina's uit één voortgangsupdate: Hardcover geeft pages_delta mee; anders zelf uitrekenen.
+  function hcDelta(m, pages) {
     if (!m || typeof m !== 'object') return null;
-    const p = hcNum(m.progress_pages ?? m.pages ?? m.page ?? m.current_page); if (p !== null) return p;
-    const pct = hcNum(m.progress ?? m.percent ?? m.percentage);
-    return pct !== null && pages ? Math.round(pct / 100 * pages) : null;
+    let v = hcNum(m.pages_delta);
+    if (v === null && hcNum(m.progress_pages) !== null) v = hcNum(m.progress_pages) - (hcNum(m.progress_pages_was) ?? 0);
+    if (v === null && hcNum(m.percent_delta) !== null && pages) v = hcNum(m.percent_delta) / 100 * pages;
+    return v === null ? null : Math.round(v);
   }
-  function hcNorm(d) {
-    const perDag = {}, recent = {}, prev = {}, now = Date.now();
+  // Leesavond: een update tussen 18:00 en 04:00; na middernacht telt als de avond ervoor.
+  const hcEveningDay = (t) => { const d = new Date(t); if (d.getHours() < 4) d.setDate(d.getDate() - 1); return iso(d); };
+  function hcNorm(d, reads = {}) {
+    const perDag = {}, perBoek = {}, last = {}, updDays = new Set(), avonden = new Set(), now = Date.now();
     for (const j of d.dagboek || []) {
-      const pg = hcPage(j.metadata, hcNum(j.book?.pages)); if (pg === null || j.book_id == null) continue;
-      if (j.book_id in prev) {
-        const delta = pg - prev[j.book_id];
-        if (delta > 0 && delta < 2000) { const k = iso(new Date(j.action_at)); perDag[k] = (perDag[k] || 0) + delta; if (now - new Date(j.action_at) <= 14 * 864e5) recent[j.book_id] = (recent[j.book_id] || 0) + delta; }
+      const delta = hcDelta(j.metadata, hcNum(j.book?.pages)), t = new Date(j.action_at), day = iso(t);
+      updDays.add(day);
+      if (t.getHours() >= 18 || t.getHours() < 4) avonden.add(hcEveningDay(t));
+      const rid = j.metadata?.user_book_read_id ?? 'b' + j.book_id;
+      if (delta && delta > 0 && delta < 3000) {
+        // Verdeel de pagina's gelijk over de dagen sinds de vorige update (of sinds je begon), hooguit 90 dagen.
+        let from = last[rid] ? parseDay(last[rid]) : reads[rid]?.started_at ? parseDay(reads[rid].started_at) : parseDay(day);
+        if (last[rid]) from.setDate(from.getDate() + 1);
+        const end = parseDay(day), min = new Date(end); min.setDate(min.getDate() - 89);
+        if (from > end) from = new Date(end);
+        if (from < min) from = min;
+        const n = Math.round((end - from) / 864e5) + 1, per = delta / n;
+        for (let i = 0; i < n; i++) {
+          const x = new Date(from); x.setDate(x.getDate() + i); const k = iso(x);
+          perDag[k] = (perDag[k] || 0) + per;
+          const pb = perBoek[j.book_id] || (perBoek[j.book_id] = {}); pb[k] = (pb[k] || 0) + per;
+        }
       }
-      prev[j.book_id] = pg; // de eerste update per boek in deze periode is het beginpunt
+      last[rid] = day;
     }
+    const since14 = iso(daysAgo(13));
+    const tempoOf = (id) => { const s14 = Object.entries(perBoek[id] || {}).filter(([k]) => k >= since14).reduce((a, [, v]) => a + v, 0); return s14 > 0 ? s14 / 14 : null; };
     const bezig = (d.bezig || []).map((ub) => {
       const r = ub.user_book_reads?.[0] || {}, pages = hcNum(ub.book?.pages);
       let page = hcNum(r.progress_pages), pct = hcNum(r.progress);
       if (page === null && pct !== null && pages) page = Math.round(pct / 100 * pages);
       if (pct === null && page !== null && pages) pct = page / pages * 100;
-      const tempo = recent[ub.book_id] ? recent[ub.book_id] / 14 : null;
+      const tempo = tempoOf(ub.book_id);
       const klaar = tempo && pages && page !== null && pages > page ? iso(new Date(now + Math.ceil((pages - page) / tempo) * 864e5)) : null;
-      return { id: ub.book_id, titel: ub.book?.title || '', pages, kaft: ub.book?.image?.url || null, page, pct, gestart: r.started_at || null, tempo, klaar };
+      return { id: ub.book_id, titel: ub.book?.title || '', slug: ub.book?.slug || null, pages, kaft: ub.book?.image?.url || null, page, pct, gestart: r.started_at || null, tempo, klaar };
     });
-    const gelezen = (d.gelezen || []).map((ub) => ({ titel: ub.book?.title || '', pages: hcNum(ub.book?.pages), klaar: ub.last_read_date, score: hcNum(ub.rating) }));
+    const gelezen = (d.gelezen || []).map((ub) => ({ titel: ub.book?.title || '', slug: ub.book?.slug || null, pages: hcNum(ub.book?.pages), klaar: ub.last_read_date, score: hcNum(ub.rating) }));
     const doelen = (d.doelen || []).map((g) => ({ doel: g.goal, eenheid: g.metric, voortgang: hcNum(g.progress), start: g.start_date, eind: g.end_date }));
-    return { bezig, gelezen, doel: doelen.find((g) => g.eenheid === 'books') || doelen[0] || null, perDag, regels: (d.dagboek || []).length, voorbeeld: d.dagboek?.[0]?.metadata ?? null };
+    return { bezig, gelezen, doel: doelen.find((g) => g.eenheid === 'books') || doelen[0] || null, perDag, updDagen: [...updDays], avonden: [...avonden], regels: (d.dagboek || []).length };
   }
   async function hcFetch(force = false) {
     if (hcBusy || !hcGet(HC_AUTH)) return;
-    if (!force && HCDATA && Date.now() - HCDATA.t < 15 * 60000) return;
+    if (!force && HCDATA?.v === 2 && Date.now() - HCDATA.t < 15 * 60000) return;
     if (!force && Date.now() - hcTried < 60000) return; // na een fout niet meteen opnieuw
     hcBusy = true; hcTried = Date.now();
     try {
       const tok = await hcToken(), me = (await hcGql(tok, 'query { me { id } }')).me, uid = Array.isArray(me) ? me[0]?.id : me?.id;
       if (!uid) throw new Error('Hardcover gaf geen gebruiker terug.');
       const d = await hcGql(tok, HC_Q, { uid, jaarStart: `${new Date().getFullYear()}-01-01`, sinds: daysAgo(120).toISOString() });
-      HCDATA = { t: Date.now(), ...hcNorm(d) }; hcSet(HC_DATA, HCDATA); hcErr = '';
+      const ids = [...new Set((d.dagboek || []).map((j) => j.metadata?.user_book_read_id).filter((x) => Number.isInteger(x)))], reads = {};
+      if (ids.length) try { (await hcGql(tok, 'query R($ids: [Int!]) { user_book_reads(where: {id: {_in: $ids}}) { id started_at } }', { ids })).user_book_reads.forEach((r) => { reads[r.id] = r; }); } catch (e) { /* zonder begindatum tellen de pagina's op de dag van de update */ }
+      HCDATA = { t: Date.now(), v: 2, ...hcNorm(d, reads) }; hcSet(HC_DATA, HCDATA); hcErr = '';
     } catch (e) { hcErr = e.message === 'HC_NOAUTH' ? 'Je koppeling met Hardcover is verlopen. Verbind opnieuw.' : e.message; }
-    hcBusy = false; renderLezen();
+    hcBusy = false; renderLezen(); renderReadTip();
   }
 
   // Het boek als berg: het gelezen deel is beklommen, de top is de laatste pagina.
@@ -2889,9 +2939,23 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
       <path d="M${W - 2} ${pts[N][1].toFixed(1)}V${(pts[N][1] - 16).toFixed(1)}l-11 4l11 4" fill="var(--terra)" stroke="var(--terra)" stroke-width="1.2" vector-effect="non-scaling-stroke"/>
     </svg>`;
   }
+  // Op een dag met "Rustig aan" een leestip onder Gereedheid (alleen als lezen hier aan staat).
+  let LAST_VERDICT = null;
+  function renderReadTip() {
+    const el = $('readTip'); if (!el) return;
+    const b = HCDATA && hcGet(HC_ON) && hcGet(HC_AUTH) ? HCDATA.bezig.find((x) => x.pages && x.page !== null && x.pages > x.page) : null;
+    if (LAST_VERDICT !== 'Rustig aan' || !b) { el.hidden = true; return; }
+    const left = b.pages - b.page, g = HCDATA.doel;
+    let behind = false;
+    if (g?.doel && g.eenheid === 'books') { const s0 = parseDay(g.start), e0 = parseDay(g.eind), fr = Math.max(0, Math.min(1, (Date.now() - s0) / (e0 - s0 + 864e5))); behind = (g.voortgang ?? 0) < g.doel * fr - .5; }
+    el.innerHTML = `<b>Goede dag om bij te lezen.</b> Nog ${nf(left)} pagina's tot je ${hcLink(b)} uit hebt${b.tempo ? `, bij je gewone tempo zo'n ${nf(Math.ceil(left / b.tempo))} ${Math.ceil(left / b.tempo) === 1 ? 'dag' : 'dagen'}` : ''}.${behind ? ' Daarmee kom je ook weer dichter bij je jaardoel.' : ''}`;
+    el.hidden = false;
+  }
+  const hcLink = (b) => b.slug ? `<a href="https://hardcover.app/books/${encodeURIComponent(b.slug)}" target="_blank" rel="noopener">${esc(b.titel)}</a>` : esc(b.titel);
   function renderLezen() {
     const sec = $('readSec'), on = hcGet(HC_ON);
     if (!sec) return;
+    setRecView(S.recView, false);
     if (!on) { sec.hidden = true; return; }
     sec.hidden = false;
     const body = $('readBody'), errHtml = hcErr ? `<p class="error">${esc(hcErr)}</p>` : '';
@@ -2913,7 +2977,7 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
         : left !== null ? `Nog ${nf(left)} pagina's tot de top.` : '';
       return `<div class="read-book">
         <div class="rb-head">${b.kaft ? `<img src="${esc(b.kaft)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
-          <div><div class="rb-title">${esc(b.titel)}</div><div class="rb-sub">${b.page !== null ? `pagina ${nf(b.page)}${b.pages ? ` van ${nf(b.pages)}` : ''}` : 'nog geen voortgang'}${b.gestart ? ` · begonnen ${shortDate(parseDay(b.gestart))}` : ''}</div></div>
+          <div><div class="rb-title">${hcLink(b)}</div><div class="rb-sub">${b.page !== null ? `pagina ${nf(b.page)}${b.pages ? ` van ${nf(b.pages)}` : ''}` : 'nog geen voortgang'}${b.gestart ? ` · begonnen ${shortDate(parseDay(b.gestart))}` : ''}</div></div>
           <div class="rb-pct">${b.pct !== null ? nf(b.pct) : '–'}<small>%</small></div></div>
         ${hcMountain((b.pct || 0) / 100, b.id || i, i)}
         ${note ? `<p class="rb-note">${note}</p>` : ''}</div>`;
@@ -2935,31 +2999,83 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
       goalHtml = `<div class="big">${nf(D.gelezen.length)}</div><div class="k">${D.gelezen.length === 1 ? 'boek' : 'boeken'} uitgelezen dit jaar</div>`;
     }
     const last = D.gelezen[0];
-    if (last) goalHtml += `<p class="rb-note">Laatst uit: <b>${esc(last.titel)}</b>${last.klaar ? `, ${shortDate(parseDay(last.klaar))}` : ''}</p>`;
+    if (last) goalHtml += `<p class="rb-note">Laatst uit: <b>${hcLink(last)}</b>${last.klaar ? `, ${shortDate(parseDay(last.klaar))}` : ''}</p>`;
 
-    // pagina's per dag naast rustdagen, laatste 4 weken
-    const byDay = new Map(); for (const a of realActs('all')) { const k = a.start_date_local.slice(0, 10); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(a); }
-    const days = Array.from({ length: 28 }, (_, i) => { const k = iso(daysAgo(27 - i)); return { k, p: D.perDag[k] || 0, rest: dayKind(byDay.get(k) || []) !== 'training' }; });
-    const total = Object.values(D.perDag).reduce((s, v) => s + v, 0);
-    let stripHtml;
+    const all = realActs('all'), byDay = new Map(); for (const a of all) { const k = a.start_date_local.slice(0, 10); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(a); }
+    const todayK = iso(new Date()), isRest = (k) => dayKind(byDay.get(k) || []) !== 'training';
+
+    // dit jaar: lezen naast trainen
+    const y0 = `${new Date().getFullYear()}-01-01`, rsY = restStats(all, y0, todayK);
+    const hrsY = all.filter((a) => a.start_date_local.slice(0, 10) >= y0).reduce((t, a) => t + (a.moving_time || 0), 0);
+    const yearHtml = `<h3 class="read-h">Dit jaar</h3><dl class="read-stats">
+      <div><dt>Boeken uit</dt><dd>${nf(D.gelezen.length)}</dd></div>
+      <div><dt>Pagina's in die boeken</dt><dd>${nf(D.gelezen.reduce((t, b) => t + (b.pages || 0), 0))}</dd></div>
+      <div><dt>Rustdagen</dt><dd>${nf(rsY.rest)}</dd></div>
+      <div><dt>Uren getraind</dt><dd>${nf(hrsY / 3600)}</dd></div></dl>`;
+
+    // pagina's per dag naast rustdagen, laatste 4 weken (geschat tussen twee updates)
+    const days = Array.from({ length: 28 }, (_, i) => { const k = iso(daysAgo(27 - i)); return { k, p: D.perDag[k] || 0, rest: isRest(k) }; });
+    const upd28 = D.updDagen.filter((k) => k >= days[0].k).length, total = days.reduce((t, d) => t + d.p, 0);
+    let stripHtml = `<h3 class="read-h">Pagina's per dag</h3>`;
     if (!total) {
-      stripHtml = `<p class="notice">Pagina's per dag verschijnen zodra je een paar keer je voortgang in Hardcover hebt bijgewerkt. De eerste update per boek telt als beginpunt.</p>
-        <details class="rb-debug"><summary>Technische controle</summary><p class="notice">${nf(D.regels)} voortgangsupdates gevonden in de laatste 120 dagen. Voorbeeld van de gegevens: <code>${esc(JSON.stringify(D.voorbeeld))}</code></p></details>`;
+      stripHtml += `<p class="notice">Geen leesvoortgang in de afgelopen 4 weken. Werk je voortgang bij in Hardcover, dan verschijnen hier je pagina's per dag.</p>`;
     } else {
-      const past = days.filter((d) => d.k !== iso(new Date())), avg = (xs) => xs.length ? xs.reduce((s, d) => s + d.p, 0) / xs.length : null;
-      const rA = avg(past.filter((d) => d.rest)), tA = avg(past.filter((d) => !d.rest)), week = days.slice(-7).reduce((s, d) => s + d.p, 0);
-      const mx = Math.max(10, ...days.map((d) => d.p)), bw = 300 / 28;
-      const bars = days.map((d, i) => `<rect x="${(i * bw + 1.5).toFixed(1)}" y="${(70 - Math.max(d.p ? 3 : 1.5, d.p / mx * 66)).toFixed(1)}" width="${(bw - 3).toFixed(1)}" height="${Math.max(d.p ? 3 : 1.5, d.p / mx * 66).toFixed(1)}" rx="1.5" fill="var(${d.rest ? '--walk' : '--alt'})" opacity="${d.p ? .9 : .4}"><title>${parseDay(d.k).toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' })}: ${nf(d.p)} pagina's${d.rest ? ' (rustdag)' : ''}</title></rect>`).join('');
-      const cmp = rA !== null && tA !== null && past.filter((d) => d.rest).length >= 3
-        ? `Op rustdagen las je gemiddeld <b>${nf(rA)}</b> pagina's, op trainingsdagen <b>${nf(tA)}</b>.` : 'Nog te weinig rustdagen om te vergelijken.';
-      stripHtml = `<div class="bigrow"><div><div class="big">${nf(week)}<small>pagina's</small></div><p class="note">gelezen in de afgelopen 7 dagen. ${cmp}</p></div>
-        <div><svg viewBox="0 0 300 74" preserveAspectRatio="none" aria-hidden="true">${bars}</svg><p class="note">Laatste 4 weken. Groen is een rustdag, grijs een trainingsdag.</p></div></div>`;
+      const past = days.filter((d) => d.k !== todayK), avg = (xs) => xs.length ? xs.reduce((t, d) => t + d.p, 0) / xs.length : null;
+      const rA = avg(past.filter((d) => d.rest)), tA = avg(past.filter((d) => !d.rest)), week = days.slice(-7).reduce((t, d) => t + d.p, 0);
+      const mx = Math.max(10, ...days.map((d) => d.p)), bw = 300 / 28, bh = (p) => Math.max(p ? 3 : 1.5, p / mx * 66);
+      const bars = days.map((d, i) => `<rect x="${(i * bw + 1.5).toFixed(1)}" y="${(70 - bh(d.p)).toFixed(1)}" width="${(bw - 3).toFixed(1)}" height="${bh(d.p).toFixed(1)}" rx="1.5" fill="var(${d.rest ? '--walk' : '--alt'})" opacity="${d.p ? .9 : .4}"><title>${parseDay(d.k).toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' })}: ongeveer ${nf(d.p)} pagina's${d.rest ? ' (rustdag)' : ''}</title></rect>`).join('');
+      const cmp = upd28 >= 8 && rA !== null && tA !== null && past.filter((d) => d.rest).length >= 3
+        ? `Op rustdagen las je gemiddeld <b>${nf(rA)}</b> pagina's, op trainingsdagen <b>${nf(tA)}</b>.`
+        : `Je werkte je voortgang ${upd28 === 1 ? 'één keer' : `${nf(upd28)} keer`} bij in deze 4 weken, dus de verdeling per dag is een schatting. Werk hem vaker bij, bijvoorbeeld na elke leessessie, dan kun je rust- en trainingsdagen vergelijken.`;
+      stripHtml += `<div class="bigrow"><div><div class="big">${nf(week)}<small>pagina's</small></div><p class="note">gelezen in de afgelopen 7 dagen. ${cmp}</p></div>
+        <div><svg viewBox="0 0 300 74" preserveAspectRatio="none" aria-hidden="true">${bars}</svg><p class="note">Laatste 4 weken. Groen is een rustdag, grijs een trainingsdag. Pagina's tussen twee updates zijn gelijk over die dagen verdeeld.</p></div></div>`;
     }
 
-    body.innerHTML = `${errHtml}<div class="read-top"><div>${books}</div><div class="read-goal">${goalHtml}</div></div>${stripHtml}
+    // kalender: rustdagen en leesdagen, laatste 12 weken
+    const c0 = daysAgo(7 * 12 - 1); c0.setDate(c0.getDate() - ((c0.getDay() + 6) % 7)); // terug naar maandag
+    const mxp = Math.max(1, ...Object.values(D.perDag)), upd = new Set(D.updDagen);
+    let cells = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'].map((d) => `<span class="hd">${d}</span>`).join(''), nRest = 0, nRestRead = 0;
+    for (let d = new Date(c0), n = 0; iso(d) <= todayK || n % 7; d.setDate(d.getDate() + 1), n++) {
+      const k = iso(d), fut = k > todayK, rest = !fut && isRest(k), p = D.perDag[k] || 0;
+      if (rest && k !== todayK) { nRest++; if (p >= 1) nRestRead++; }
+      const tip = fut ? '' : `${parseDay(k).toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' })}: ${rest ? 'rustdag' : 'training'}${p >= 1 ? `, ongeveer ${nf(p)} pagina's` : ''}${upd.has(k) ? ' (voortgang bijgewerkt)' : ''}`;
+      cells += `<span class="rc ${fut ? 'fut' : rest ? 'rest' : 'train'}${upd.has(k) ? ' upd' : ''}" title="${tip}">${p >= 1 ? `<i style="--s:${(4 + 8 * Math.sqrt(p / mxp)).toFixed(1)}px"></i>` : ''}</span>`;
+    }
+    const calHtml = `<h3 class="read-h">Rust en lezen</h3><div class="read-calwrap"><div class="read-cal">${cells}</div>
+      <div><p class="lede">In de afgelopen 12 weken had je <strong>${nf(nRest)} rustdagen</strong>; op <strong>${nf(nRestRead)}</strong> daarvan las je.</p>
+      <p class="notice">Groen is een rustdag, donker een trainingsdag. Een stip betekent dat je die dag las (hoe groter, hoe meer pagina's); een omlijnd vakje is een dag waarop je je voortgang bijwerkte. Het aantal pagina's per dag is een schatting.</p></div></div>`;
+
+    // slaap na een leesavond
+    const W = wellByDay(), ev = new Set(D.avonden), s120 = iso(daysAgo(120)), nights = [];
+    for (const [k, r] of W) {
+      if (k < s120 || k > todayK || !(r.sleepScore || r.sleepSecs || r.hrv)) continue;
+      nights.push({ e: ev.has(shiftDay(k, -1)), score: r.sleepScore || null, secs: r.sleepSecs || null, hrv: r.hrv || null });
+    }
+    const useScore = nights.filter((n) => n.score).length >= nights.length / 2;
+    const grp = (e) => { const xs = nights.filter((n) => n.e === e), m = (f) => { const v = xs.map(f).filter((x) => x); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }; return { n: xs.length, main: m((n) => useScore ? n.score : n.secs), hrv: m((n) => n.hrv) }; };
+    const gE = grp(true), gN = grp(false), fmtMain = (v) => v == null ? '–' : useScore ? nf(v) : hm(v);
+    const cell = (label, g) => `<div><dt>${label}</dt><dd>${fmtMain(g.main)}<small>${useScore ? 'slaapscore' : 'slaap'}${g.hrv ? ` · HRV ${nf(g.hrv)} ms` : ''} · ${nf(g.n)} ${g.n === 1 ? 'nacht' : 'nachten'}</small></dd></div>`;
+    let sleepHtml = `<h3 class="read-h">Slaap na een leesavond</h3>`;
+    if (!nights.length) sleepHtml += `<p class="notice">Er zijn nog geen slaapgegevens om mee te vergelijken.</p>`;
+    else if (gE.n < 5) sleepHtml += `<p class="notice">${gE.n ? `Pas ${nf(gE.n)} ${gE.n === 1 ? 'leesavond' : 'leesavonden'} gevonden` : 'Nog geen leesavonden gevonden'} in de laatste 120 dagen. Vanaf 5 zie je hier hoe je slaapt na een avond lezen. Een leesavond is een avond waarop je tussen 18:00 en 04:00 je voortgang in Hardcover bijwerkte.</p>`;
+    else sleepHtml += `<dl class="read-stats two-up">${cell('Na een leesavond', gE)}${cell('Andere nachten', gN)}</dl>
+      <p class="notice">Laatste 120 dagen. Een leesavond is een avond waarop je tussen 18:00 en 04:00 je voortgang bijwerkte. Een verschil van een paar punten kan toeval zijn; het wordt pas betekenisvol na een paar maanden.</p>`;
+
+    body.innerHTML = `${errHtml}<div class="read-top"><div>${books}</div><div class="read-goal">${goalHtml}</div></div>${yearHtml}${stripHtml}${calHtml}${sleepHtml}
       <div class="read-foot"><span class="notice">Bijgewerkt ${new Date(D.t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}${hcBusy ? ' · verversen…' : ''}</span>
-        <button class="btn" type="button" data-hc="refresh">Ververs</button><button class="btn" type="button" data-hc="off">Ontkoppel Hardcover</button></div>`;
+        <a class="btn" href="https://hardcover.app" target="_blank" rel="noopener">Open Hardcover</a><button class="btn" type="button" data-hc="refresh">Ververs</button><button class="btn" type="button" data-hc="off">Ontkoppel Hardcover</button></div>`;
   }
+  // Tabjes binnen Herstel. Lezen verschijnt alleen op apparaten waar het is aangezet.
+  function setRecView(v, save = true) {
+    const lezenOn = !!hcGet(HC_ON);
+    $('recSeg').querySelector('[data-view="lezen"]').hidden = !lezenOn;
+    if (!['vandaag', 'trends', 'lezen'].includes(v) || (v === 'lezen' && !lezenOn)) v = 'vandaag';
+    $('herstel').dataset.view = v;
+    $('recSeg').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
+    if (save && S.recView !== v) { S.recView = v; saveSettings(); }
+    requestAnimationFrame(() => Object.values(charts).forEach((c) => c?.resize?.())); // grafieken die verborgen waren goed laten schalen
+  }
+  $('recSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-view]'); if (b) { setRecView(b.dataset.view); if (b.dataset.view === 'lezen') renderLezen(); } });
   $('readSec').addEventListener('click', (e) => {
     const b = e.target.closest('[data-hc]'); if (!b) return;
     const act = b.dataset.hc;
@@ -3146,7 +3262,7 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
   loadSettings(); syncForm();
   // Lezen: #lezen zet het onderdeel aan op dit apparaat; daarna de terugkomst na het inloggen bij Hardcover.
-  if (location.hash === '#lezen') { if (!hcGet(HC_ON)) hcSet(HC_ON, {}); history.replaceState(null, '', hcRedirect() + '#herstel'); }
+  if (location.hash === '#lezen') { if (!hcGet(HC_ON)) hcSet(HC_ON, {}); S.recView = 'lezen'; history.replaceState(null, '', hcRedirect() + '#herstel'); }
   hcCallback();
   S.tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'nu';
   if (S.source === 'garmin' ? S.gkey : S.key) { S.mode = 'api'; const shown = instantOpen(); load({ quiet: shown }); }
