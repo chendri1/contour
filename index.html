@@ -532,6 +532,29 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
   .big { font-size: 2.9rem; }
 }
 [hidden] { display: none !important; }
+/* lezen (Hardcover) */
+.read-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 230px); gap: 14px 28px; align-items: start; margin-bottom: 18px; }
+.read-book { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px 10px; background: linear-gradient(180deg, var(--surface2), var(--surface)); box-shadow: var(--shadow); margin-bottom: 12px; }
+.read-book:last-child { margin-bottom: 0; }
+.rb-head { display: flex; gap: 12px; align-items: center; }
+.rb-head img { width: 38px; height: 56px; object-fit: cover; border-radius: 3px; flex: none; }
+.rb-title { font-family: var(--display); font-weight: 600; font-size: 1.35rem; line-height: 1.15; }
+.rb-sub, .rb-note { color: var(--muted); font-size: .88rem; }
+.rb-note { margin: 4px 0 0; } .rb-note b { color: var(--ink); font-weight: 600; }
+.rb-pct { margin-left: auto; font-family: var(--display); font-weight: 700; font-size: 2.3rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.rb-pct small { font-size: 1rem; color: var(--muted); margin-left: 2px; }
+.rb-mtn { display: block; width: 100%; height: 92px; margin: 10px 0 2px; }
+.read-goal { border: 1px solid var(--line); border-radius: 14px; padding: 16px; text-align: center; background: linear-gradient(180deg, var(--surface2), var(--surface)); box-shadow: var(--shadow); }
+.read-goal svg { width: 128px; height: 128px; display: block; margin: 0 auto 6px; }
+.read-goal .rg-v { font-family: var(--display); font-weight: 700; font-size: 30px; fill: var(--ink); }
+.read-goal .rg-k { font-family: var(--body); font-size: 11px; fill: var(--muted); }
+.read-goal .k { color: var(--muted); font-size: .9rem; }
+.read-goal .n { font-weight: 600; font-size: .95rem; } .read-goal .n.up { color: var(--good); } .read-goal .n.down { color: var(--warn); }
+.read-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.read-foot .notice { margin: 0 6px 0 0; } .read-foot .btn { padding: 4px 12px; font-size: .85rem; }
+.read-connect { max-width: 62ch; } .read-connect code, .rb-debug code { font-size: .82rem; word-break: break-all; }
+.rb-debug summary { color: var(--muted); font-size: .85rem; cursor: pointer; }
+@media (max-width: 760px) { .read-top { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -630,6 +653,7 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
       <section class="panel" id="readySec"><div class="panel-head"><h2>Gereedheid vandaag</h2><p class="sub" id="readySub"></p></div><div class="ready" id="ready"></div>
         <p class="notice" style="margin-top:8px">De eigen rekenregel van dit dashboard, geen score van Garmin. Hij kijkt naar je nieuwste metingen, los van welke filter dan ook.</p></section>
       <section class="panel" id="sleepSec" hidden><div class="panel-head"><h2>Slaaptekort</h2><p class="sub">Afgelopen 7 nachten tegenover je eigen gemiddelde</p></div><div class="bigrow" id="sleepDebt"></div></section>
+      <section class="panel" id="readSec" hidden><div class="panel-head"><h2>Lezen</h2><p class="sub">Je boeken uit Hardcover, alleen zichtbaar op dit apparaat</p></div><div id="readBody"></div></section>
       <section class="panel" id="warnSec"><div class="panel-head"><h2>Waarschuwingstekens</h2><p class="sub">Afgelopen 7 dagen</p></div><p class="lede" id="warnText"></p><div class="warnrows" id="warnRows"></div>
         <p class="notice" style="margin-top:8px" id="warnRule"></p></section>
       <section class="panel" id="lvrSec"><div class="panel-head"><h2>Belasting tegenover herstel</h2><p class="sub">Belasting per dag per sport (staven) en je HRV van die nacht (lijn), laatste 8 weken</p></div><div class="chart-box mid"><canvas id="lvrChart"></canvas></div></section>
@@ -1425,7 +1449,7 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
     if (name === 'nu') { renderNowTab(); renderVo2(); }
     else if (name === 'sportmix') renderMixTab();
     else if (name === 'records') renderRecordsTab();
-    else if (name === 'herstel') { renderRecoveryTab(); renderSleepDebt(); }
+    else if (name === 'herstel') { renderRecoveryTab(); renderSleepDebt(); renderLezen(); }
     else renderSportTab(name);
   }
   function renderAll() {
@@ -2725,6 +2749,232 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
       <p class="note">${nights.map(([d]) => parseDay(d).toLocaleDateString('nl-NL', { weekday: 'short' }).slice(0, 2)).join(' · ')}, stippellijn is je gemiddelde</p></div>`;
   }
 
+  /* ---------- lezen (Hardcover) ---------- */
+  // Verborgen onderdeel: alleen zichtbaar op een apparaat waar je het zelf aanzet door het dashboard
+  // één keer te openen met #lezen achter het adres. Koppelen gaat via OAuth (PKCE) met je eigen
+  // Hardcover-app; er staat geen key of ID in de code. Alles blijft op dit apparaat.
+  const HC = { api: 'https://api.hardcover.app/v1/graphql', auth: 'https://hardcover.app/oauth2/authorize', token: 'https://api.hardcover.app/oauth2/token', revoke: 'https://api.hardcover.app/oauth2/revoke', iss: 'https://api.hardcover.app', scopes: 'read:library read:journal read:goals' };
+  const HC_ON = 'icuDash.lezen', HC_AUTH = 'icuDash.hcAuth', HC_DATA = 'icuDash.hcData', HC_PKCE = 'icuDash.hcPkce';
+  const hcGet = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+  const hcSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* opslag niet beschikbaar */ } };
+  const hcRedirect = () => location.origin + location.pathname;
+  const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  let HCDATA = hcGet(HC_DATA), hcBusy = false, hcTried = 0, hcErr = '';
+
+  async function hcLogin(clientId) {
+    if (!clientId) { hcErr = 'Vul eerst de Client ID van je Hardcover-app in.'; renderLezen(); return; }
+    const verifier = b64u(crypto.getRandomValues(new Uint8Array(48))), state = b64u(crypto.getRandomValues(new Uint8Array(16)));
+    hcSet(HC_ON, { clientId }); hcSet(HC_PKCE, { verifier, state });
+    const challenge = b64u(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+    location.assign(HC.auth + '?' + new URLSearchParams({ response_type: 'code', client_id: clientId, redirect_uri: hcRedirect(), state, code_challenge: challenge, code_challenge_method: 'S256', scope: HC.scopes }));
+  }
+  async function hcTokenReq(fields) {
+    const r = await fetch(HC.token, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fields) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.access_token) throw new Error(j.error_description || j.error || `Inloggen bij Hardcover is mislukt (${r.status}).`);
+    const old = hcGet(HC_AUTH) || {};
+    hcSet(HC_AUTH, { access: j.access_token, refresh: j.refresh_token || old.refresh, exp: Date.now() + (j.expires_in || 3600) * 1000 });
+  }
+  // Terugkomst van Hardcover na het inloggen (?code=…&state=…).
+  async function hcCallback() {
+    const q = new URLSearchParams(location.search), pk = hcGet(HC_PKCE), on = hcGet(HC_ON);
+    if (!pk || !on?.clientId || !(q.has('code') || q.has('error'))) return;
+    hcSet(HC_PKCE, null); history.replaceState(null, '', hcRedirect() + '#herstel');
+    try {
+      if (q.has('error')) throw new Error(q.get('error_description') || q.get('error'));
+      if (q.get('state') !== pk.state) throw new Error('De inlogpoging klopt niet. Probeer het opnieuw.');
+      if (q.get('iss') && q.get('iss') !== HC.iss) throw new Error('Onverwachte afzender bij het inloggen.');
+      await hcTokenReq({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: hcRedirect(), client_id: on.clientId, code_verifier: pk.verifier });
+      HCDATA = null; hcSet(HC_DATA, null); hcErr = '';
+    } catch (e) { hcErr = e.message; }
+    if (DATA) renderLezen();
+  }
+  async function hcToken() {
+    const t = hcGet(HC_AUTH), on = hcGet(HC_ON);
+    if (!t) throw new Error('HC_NOAUTH');
+    if (t.access && t.exp - 60000 > Date.now()) return t.access;
+    if (t.refresh && on?.clientId) {
+      try { await hcTokenReq({ grant_type: 'refresh_token', refresh_token: t.refresh, client_id: on.clientId }); return hcGet(HC_AUTH).access; } catch (e) { /* hieronder opnieuw verbinden */ }
+    }
+    hcSet(HC_AUTH, null); throw new Error('HC_NOAUTH');
+  }
+  function hcDisconnect(hide) {
+    const t = hcGet(HC_AUTH), on = hcGet(HC_ON);
+    if (t?.refresh && on?.clientId) fetch(HC.revoke, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: t.refresh, token_type_hint: 'refresh_token', client_id: on.clientId }) }).catch(() => {});
+    hcSet(HC_AUTH, null); hcSet(HC_DATA, null); HCDATA = null; hcErr = '';
+    if (hide) hcSet(HC_ON, null);
+    renderLezen();
+  }
+  async function hcGql(token, query, variables = {}) {
+    const r = await fetch(HC.api, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ query, variables }) });
+    if (r.status === 401 || r.status === 403) { hcSet(HC_AUTH, null); throw new Error('HC_NOAUTH'); }
+    if (r.status === 429) throw new Error('Hardcover vraagt om even rustig aan te doen. Probeer het over een paar minuten opnieuw.');
+    if (!r.ok) throw new Error(`Hardcover gaf een fout terug (${r.status}).`);
+    const j = await r.json();
+    if (j.errors?.length) { const m = j.errors.map((x) => x.message).join('; '); if (/jwt|unauthori[sz]ed/i.test(m)) { hcSet(HC_AUTH, null); throw new Error('HC_NOAUTH'); } throw new Error('Hardcover: ' + m); }
+    return j.data;
+  }
+  const HC_Q = `query Lezen($uid: Int!, $jaarStart: date!, $sinds: timestamptz!) {
+    bezig: user_books(where: {user_id: {_eq: $uid}, status_id: {_eq: 2}}, order_by: {updated_at: desc}) { book_id book { title pages image { url } } user_book_reads(order_by: {id: desc}, limit: 1) { progress progress_pages started_at } }
+    gelezen: user_books(where: {user_id: {_eq: $uid}, status_id: {_eq: 3}, last_read_date: {_gte: $jaarStart}}, order_by: {last_read_date: desc}) { last_read_date rating book { title pages } }
+    doelen: goals(where: {user_id: {_eq: $uid}, state: {_eq: "active"}, archived: {_eq: false}}, order_by: {end_date: asc}) { goal metric progress start_date end_date }
+    dagboek: reading_journals(where: {user_id: {_eq: $uid}, event: {_eq: "progress_updated"}, action_at: {_gte: $sinds}}, order_by: {action_at: asc}, limit: 1000) { action_at book_id metadata book { pages } }
+  }`;
+  const hcNum = (v) => (v === null || v === undefined || v === '' || isNaN(+v) ? null : +v);
+  // De vorm van metadata bij een voortgangsupdate is niet gedocumenteerd; probeer de gangbare velden.
+  function hcPage(m, pages) {
+    if (!m || typeof m !== 'object') return null;
+    const p = hcNum(m.progress_pages ?? m.pages ?? m.page ?? m.current_page); if (p !== null) return p;
+    const pct = hcNum(m.progress ?? m.percent ?? m.percentage);
+    return pct !== null && pages ? Math.round(pct / 100 * pages) : null;
+  }
+  function hcNorm(d) {
+    const perDag = {}, recent = {}, prev = {}, now = Date.now();
+    for (const j of d.dagboek || []) {
+      const pg = hcPage(j.metadata, hcNum(j.book?.pages)); if (pg === null || j.book_id == null) continue;
+      if (j.book_id in prev) {
+        const delta = pg - prev[j.book_id];
+        if (delta > 0 && delta < 2000) { const k = iso(new Date(j.action_at)); perDag[k] = (perDag[k] || 0) + delta; if (now - new Date(j.action_at) <= 14 * 864e5) recent[j.book_id] = (recent[j.book_id] || 0) + delta; }
+      }
+      prev[j.book_id] = pg; // de eerste update per boek in deze periode is het beginpunt
+    }
+    const bezig = (d.bezig || []).map((ub) => {
+      const r = ub.user_book_reads?.[0] || {}, pages = hcNum(ub.book?.pages);
+      let page = hcNum(r.progress_pages), pct = hcNum(r.progress);
+      if (page === null && pct !== null && pages) page = Math.round(pct / 100 * pages);
+      if (pct === null && page !== null && pages) pct = page / pages * 100;
+      const tempo = recent[ub.book_id] ? recent[ub.book_id] / 14 : null;
+      const klaar = tempo && pages && page !== null && pages > page ? iso(new Date(now + Math.ceil((pages - page) / tempo) * 864e5)) : null;
+      return { id: ub.book_id, titel: ub.book?.title || '', pages, kaft: ub.book?.image?.url || null, page, pct, gestart: r.started_at || null, tempo, klaar };
+    });
+    const gelezen = (d.gelezen || []).map((ub) => ({ titel: ub.book?.title || '', pages: hcNum(ub.book?.pages), klaar: ub.last_read_date, score: hcNum(ub.rating) }));
+    const doelen = (d.doelen || []).map((g) => ({ doel: g.goal, eenheid: g.metric, voortgang: hcNum(g.progress), start: g.start_date, eind: g.end_date }));
+    return { bezig, gelezen, doel: doelen.find((g) => g.eenheid === 'books') || doelen[0] || null, perDag, regels: (d.dagboek || []).length, voorbeeld: d.dagboek?.[0]?.metadata ?? null };
+  }
+  async function hcFetch(force = false) {
+    if (hcBusy || !hcGet(HC_AUTH)) return;
+    if (!force && HCDATA && Date.now() - HCDATA.t < 15 * 60000) return;
+    if (!force && Date.now() - hcTried < 60000) return; // na een fout niet meteen opnieuw
+    hcBusy = true; hcTried = Date.now();
+    try {
+      const tok = await hcToken(), me = (await hcGql(tok, 'query { me { id } }')).me, uid = Array.isArray(me) ? me[0]?.id : me?.id;
+      if (!uid) throw new Error('Hardcover gaf geen gebruiker terug.');
+      const d = await hcGql(tok, HC_Q, { uid, jaarStart: `${new Date().getFullYear()}-01-01`, sinds: daysAgo(120).toISOString() });
+      HCDATA = { t: Date.now(), ...hcNorm(d) }; hcSet(HC_DATA, HCDATA); hcErr = '';
+    } catch (e) { hcErr = e.message === 'HC_NOAUTH' ? 'Je koppeling met Hardcover is verlopen. Verbind opnieuw.' : e.message; }
+    hcBusy = false; renderLezen();
+  }
+
+  // Het boek als berg: het gelezen deel is beklommen, de top is de laatste pagina.
+  function hcMountain(frac, seed, uid) {
+    const W = 600, H = 110, N = 72, rnd = (i) => { const x = Math.sin((seed + 1) * 12.9898 + i * 78.233) * 43758.5453; return x - Math.floor(x); };
+    const a = rnd(1) * 6.28, b = rnd(2) * 6.28;
+    const y = (t) => { const h = Math.min(1, .1 + Math.pow(t, 1.2) * .78 + (.07 * Math.sin(t * 9 + a) + .045 * Math.sin(t * 19 + b)) * t * (1 - t) * 3); return H - 4 - Math.max(.04, h) * (H - 14); };
+    const pts = Array.from({ length: N + 1 }, (_, i) => [i / N * W, y(i / N)]);
+    pts[N][1] = Math.min(pts[N][1], ...pts.map((p) => p[1])); // de top is het hoogste punt
+    const line = (ps) => ps.map(([x, yy], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${yy.toFixed(1)}`).join('');
+    const f = Math.max(0, Math.min(1, frac)), cut = f * N, done = pts.filter((_, i) => i <= cut);
+    const i0 = Math.floor(cut), mx = f * W, my = i0 >= N ? pts[N][1] : pts[i0][1] + (pts[i0 + 1][1] - pts[i0][1]) * (cut - i0);
+    done.push([mx, my]);
+    const area = (ps) => `${line(ps)}L${ps[ps.length - 1][0].toFixed(1)} ${H}L0 ${H}Z`;
+    const contours = [.25, .45, .65, .85].map((v) => `<line x1="0" x2="${W}" y1="${(H - 4 - v * (H - 14)).toFixed(1)}" y2="${(H - 4 - v * (H - 14)).toFixed(1)}"/>`).join('');
+    return `<svg class="rb-mtn" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+      <defs><clipPath id="mc${uid}"><path d="${area(pts)}"/></clipPath></defs>
+      <path d="${area(pts)}" fill="var(--surface2)"/>
+      <path d="${area(done)}" fill="var(--walk)" opacity=".85"/>
+      <g clip-path="url(#mc${uid})" stroke="var(--bg)" stroke-opacity=".35" stroke-width="1" vector-effect="non-scaling-stroke">${contours}</g>
+      <path d="${line(pts)}" fill="none" stroke="var(--muted)" stroke-opacity=".5" stroke-width="1.2" vector-effect="non-scaling-stroke"/>
+      <line x1="${mx.toFixed(1)}" x2="${mx.toFixed(1)}" y1="${my.toFixed(1)}" y2="${H}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>
+      <path d="M${W - 2} ${pts[N][1].toFixed(1)}V${(pts[N][1] - 16).toFixed(1)}l-11 4l11 4" fill="var(--terra)" stroke="var(--terra)" stroke-width="1.2" vector-effect="non-scaling-stroke"/>
+    </svg>`;
+  }
+  function renderLezen() {
+    const sec = $('readSec'), on = hcGet(HC_ON);
+    if (!sec) return;
+    if (!on) { sec.hidden = true; return; }
+    sec.hidden = false;
+    const body = $('readBody'), errHtml = hcErr ? `<p class="error">${esc(hcErr)}</p>` : '';
+    if (!hcGet(HC_AUTH)) {
+      body.innerHTML = `<div class="read-connect">
+        <p class="lede">Koppel je Hardcover-account om hier je leesvoortgang te zien. Alleen dit apparaat ziet je leesgegevens; ze komen niet op GitHub of op een server van jou terecht.</p>
+        <div class="field"><label for="hcClient">Client ID van je Hardcover-app</label><input id="hcClient" autocomplete="off" spellcheck="false" value="${esc(on.clientId || '')}">
+          <span class="hint">Te vinden op hardcover.app onder Developer apps. Zet dit adres daar bij de Redirect URI's: <code>${esc(hcRedirect())}</code></span></div>
+        ${errHtml}<div class="buttons"><button class="btn primary" type="button" data-hc="go">Verbind Hardcover</button><button class="btn" type="button" data-hc="hide">Verbergen op dit apparaat</button></div></div>`;
+      return;
+    }
+    if (!HCDATA) { body.innerHTML = errHtml || '<p class="notice">Leesgegevens ophalen…</p>'; hcFetch(); return; }
+    hcFetch(); // ververst op de achtergrond als de gegevens ouder zijn dan een kwartier
+    const D = HCDATA;
+
+    const books = D.bezig.slice(0, 3).map((b, i) => {
+      const left = b.pages && b.page !== null ? Math.max(0, b.pages - b.page) : null;
+      const note = b.klaar ? `Nog ${nf(left)} pagina's. In je tempo van de laatste twee weken (${nf(b.tempo, 1)} per dag) heb je hem uit op <b>${shortDate(parseDay(b.klaar))}</b>.`
+        : left !== null ? `Nog ${nf(left)} pagina's tot de top.` : '';
+      return `<div class="read-book">
+        <div class="rb-head">${b.kaft ? `<img src="${esc(b.kaft)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
+          <div><div class="rb-title">${esc(b.titel)}</div><div class="rb-sub">${b.page !== null ? `pagina ${nf(b.page)}${b.pages ? ` van ${nf(b.pages)}` : ''}` : 'nog geen voortgang'}${b.gestart ? ` · begonnen ${shortDate(parseDay(b.gestart))}` : ''}</div></div>
+          <div class="rb-pct">${b.pct !== null ? nf(b.pct) : '–'}<small>%</small></div></div>
+        ${hcMountain((b.pct || 0) / 100, b.id || i, i)}
+        ${note ? `<p class="rb-note">${note}</p>` : ''}</div>`;
+    }).join('') || '<p class="notice">Je leest op dit moment geen boek volgens Hardcover.</p>';
+
+    // jaardoel als ring
+    const g = D.doel, unit = g?.eenheid === 'pages' ? "pagina's" : 'boeken';
+    const have = g ? (g.voortgang ?? 0) : D.gelezen.length, target = g?.doel || null;
+    let goalHtml;
+    if (target) {
+      const s = parseDay(g.start), e = parseDay(g.eind), frac = Math.max(0, Math.min(1, (Date.now() - s) / (e - s + 864e5))), diff = have - target * frac;
+      const C = 2 * Math.PI * 48, p = Math.min(1, have / target);
+      goalHtml = `<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="48" fill="none" stroke="var(--line)" stroke-width="9"/>
+          <circle cx="60" cy="60" r="48" fill="none" stroke="var(--walk)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(p * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 60 60)"/>
+          <line x1="60" y1="6" x2="60" y2="18" stroke="var(--terra)" stroke-width="2" transform="rotate(${(frac * 360).toFixed(1)} 60 60)"/>
+          <text x="60" y="58" text-anchor="middle" class="rg-v">${nf(have)}</text><text x="60" y="78" text-anchor="middle" class="rg-k">van ${nf(target)}</text></svg>
+        <div class="k">Jaardoel ${unit}</div><div class="n ${diff >= 0 ? 'up' : 'down'}">${Math.abs(diff) < .5 ? 'precies op schema' : `${nf(Math.abs(diff), unit === 'boeken' ? 1 : 0)} ${diff > 0 ? 'voor' : 'achter'} op schema`}</div>`;
+    } else {
+      goalHtml = `<div class="big">${nf(D.gelezen.length)}</div><div class="k">${D.gelezen.length === 1 ? 'boek' : 'boeken'} uitgelezen dit jaar</div>`;
+    }
+    const last = D.gelezen[0];
+    if (last) goalHtml += `<p class="rb-note">Laatst uit: <b>${esc(last.titel)}</b>${last.klaar ? `, ${shortDate(parseDay(last.klaar))}` : ''}</p>`;
+
+    // pagina's per dag naast rustdagen, laatste 4 weken
+    const byDay = new Map(); for (const a of realActs('all')) { const k = a.start_date_local.slice(0, 10); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(a); }
+    const days = Array.from({ length: 28 }, (_, i) => { const k = iso(daysAgo(27 - i)); return { k, p: D.perDag[k] || 0, rest: dayKind(byDay.get(k) || []) !== 'training' }; });
+    const total = Object.values(D.perDag).reduce((s, v) => s + v, 0);
+    let stripHtml;
+    if (!total) {
+      stripHtml = `<p class="notice">Pagina's per dag verschijnen zodra je een paar keer je voortgang in Hardcover hebt bijgewerkt. De eerste update per boek telt als beginpunt.</p>
+        <details class="rb-debug"><summary>Technische controle</summary><p class="notice">${nf(D.regels)} voortgangsupdates gevonden in de laatste 120 dagen. Voorbeeld van de gegevens: <code>${esc(JSON.stringify(D.voorbeeld))}</code></p></details>`;
+    } else {
+      const past = days.filter((d) => d.k !== iso(new Date())), avg = (xs) => xs.length ? xs.reduce((s, d) => s + d.p, 0) / xs.length : null;
+      const rA = avg(past.filter((d) => d.rest)), tA = avg(past.filter((d) => !d.rest)), week = days.slice(-7).reduce((s, d) => s + d.p, 0);
+      const mx = Math.max(10, ...days.map((d) => d.p)), bw = 300 / 28;
+      const bars = days.map((d, i) => `<rect x="${(i * bw + 1.5).toFixed(1)}" y="${(70 - Math.max(d.p ? 3 : 1.5, d.p / mx * 66)).toFixed(1)}" width="${(bw - 3).toFixed(1)}" height="${Math.max(d.p ? 3 : 1.5, d.p / mx * 66).toFixed(1)}" rx="1.5" fill="var(${d.rest ? '--walk' : '--alt'})" opacity="${d.p ? .9 : .4}"><title>${parseDay(d.k).toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' })}: ${nf(d.p)} pagina's${d.rest ? ' (rustdag)' : ''}</title></rect>`).join('');
+      const cmp = rA !== null && tA !== null && past.filter((d) => d.rest).length >= 3
+        ? `Op rustdagen las je gemiddeld <b>${nf(rA)}</b> pagina's, op trainingsdagen <b>${nf(tA)}</b>.` : 'Nog te weinig rustdagen om te vergelijken.';
+      stripHtml = `<div class="bigrow"><div><div class="big">${nf(week)}<small>pagina's</small></div><p class="note">gelezen in de afgelopen 7 dagen. ${cmp}</p></div>
+        <div><svg viewBox="0 0 300 74" preserveAspectRatio="none" aria-hidden="true">${bars}</svg><p class="note">Laatste 4 weken. Groen is een rustdag, grijs een trainingsdag.</p></div></div>`;
+    }
+
+    body.innerHTML = `${errHtml}<div class="read-top"><div>${books}</div><div class="read-goal">${goalHtml}</div></div>${stripHtml}
+      <div class="read-foot"><span class="notice">Bijgewerkt ${new Date(D.t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}${hcBusy ? ' · verversen…' : ''}</span>
+        <button class="btn" type="button" data-hc="refresh">Ververs</button><button class="btn" type="button" data-hc="off">Ontkoppel Hardcover</button></div>`;
+  }
+  $('readSec').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-hc]'); if (!b) return;
+    const act = b.dataset.hc;
+    if (act === 'go') hcLogin(($('hcClient')?.value || '').trim());
+    else if (act === 'hide') hcDisconnect(true);
+    else if (act === 'off') { if (confirmOff()) hcDisconnect(false); }
+    else if (act === 'refresh') { hcTried = 0; hcFetch(true); renderLezen(); }
+  });
+  // Geen browserdialoog: eerst één keer klikken om te bevestigen.
+  let offArmed = 0;
+  function confirmOff() {
+    const b = $('readSec').querySelector('[data-hc="off"]');
+    if (Date.now() - offArmed < 4000) return true;
+    offArmed = Date.now(); if (b) b.textContent = 'Klik nog eens om te ontkoppelen'; return false;
+  }
+
   /* ---------- flow ---------- */
   const garminMsg = (code) => ({
       GAUTH: 'Garmin weigert deze key. Controleer of je de hele Personal API-key hebt geplakt (zonder spaties) en of hij nog geldig is.',
@@ -2894,6 +3144,9 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
   // App-modus: hulpbestand registreren (alleen via https of localhost; als los bestand niet nodig).
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
   loadSettings(); syncForm();
+  // Lezen: #lezen zet het onderdeel aan op dit apparaat; daarna de terugkomst na het inloggen bij Hardcover.
+  if (location.hash === '#lezen') { if (!hcGet(HC_ON)) hcSet(HC_ON, {}); history.replaceState(null, '', hcRedirect() + '#herstel'); }
+  hcCallback();
   S.tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'nu';
   if (S.source === 'garmin' ? S.gkey : S.key) { S.mode = 'api'; const shown = instantOpen(); load({ quiet: shown }); }
   else if (S.csvOnly && HISTCSV?.acts?.length) { S.mode = 'csv'; load(); }
