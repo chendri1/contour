@@ -2753,7 +2753,7 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
   // Verborgen onderdeel: alleen zichtbaar op een apparaat waar je het zelf aanzet door het dashboard
   // één keer te openen met #lezen achter het adres. Koppelen gaat via OAuth (PKCE) met je eigen
   // Hardcover-app; er staat geen key of ID in de code. Alles blijft op dit apparaat.
-  const HC = { api: 'https://api.hardcover.app/v1/graphql', auth: 'https://hardcover.app/oauth2/authorize', token: 'https://api.hardcover.app/oauth2/token', revoke: 'https://api.hardcover.app/oauth2/revoke', iss: 'https://api.hardcover.app', scopes: 'read:library read:journal read:goals' };
+  const HC = { api: 'https://api.hardcover.app/v1/graphql', auth: 'https://hardcover.app/oauth2/authorize', token: 'https://api.hardcover.app/oauth2/token', revoke: 'https://api.hardcover.app/oauth2/revoke', iss: 'https://api.hardcover.app', scopes: 'read:me:content read:library read:journal read:goals' };
   const HC_ON = 'icuDash.lezen', HC_AUTH = 'icuDash.hcAuth', HC_DATA = 'icuDash.hcData', HC_PKCE = 'icuDash.hcPkce';
   const hcGet = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const hcSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* opslag niet beschikbaar */ } };
@@ -2807,11 +2807,12 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
   }
   async function hcGql(token, query, variables = {}) {
     const r = await fetch(HC.api, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ query, variables }) });
-    if (r.status === 401 || r.status === 403) { hcSet(HC_AUTH, null); throw new Error('HC_NOAUTH'); }
+    if (r.status === 401) { hcSet(HC_AUTH, null); throw new Error('HC_NOAUTH'); }
+    if (r.status === 403) { const t = await r.text().catch(() => ''); throw new Error(`Hardcover weigert de toegang (403). ${t.slice(0, 200)}`); }
     if (r.status === 429) throw new Error('Hardcover vraagt om even rustig aan te doen. Probeer het over een paar minuten opnieuw.');
     if (!r.ok) throw new Error(`Hardcover gaf een fout terug (${r.status}).`);
     const j = await r.json();
-    if (j.errors?.length) { const m = j.errors.map((x) => x.message).join('; '); if (/jwt|unauthori[sz]ed/i.test(m)) { hcSet(HC_AUTH, null); throw new Error('HC_NOAUTH'); } throw new Error('Hardcover: ' + m); }
+    if (j.errors?.length) { const m = j.errors.map((x) => x.message).join('; '); if (/jwt.*(expired|invalid)|token.*expired/i.test(m)) { hcSet(HC_AUTH, null); throw new Error('HC_NOAUTH'); } throw new Error('Hardcover weigerde de vraag: ' + m + (/permission|scope|unauthori[sz]ed|not found in type/i.test(m) ? ' Controleer of je Hardcover-app de toegangsrechten read:me:content, read:library, read:journal en read:goals heeft, en verbind daarna opnieuw.' : '')); }
     return j.data;
   }
   const HC_Q = `query Lezen($uid: Int!, $jaarStart: date!, $sinds: timestamptz!) {
