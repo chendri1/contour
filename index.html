@@ -574,6 +574,8 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
 .read-tip { border-left: 4px solid var(--walk); background: var(--surface); padding: 10px 14px; border-radius: 6px; margin: 12px 0 0; max-width: 80ch; }
 .read-tip a { color: inherit; text-decoration-color: var(--walk); }
 @media (max-width: 700px) { .read-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .read-stats div:nth-child(3) { border-left: 0; padding-left: 0; } .read-stats div:nth-child(n+3) { border-top: 1px solid var(--line); } .read-calwrap { grid-template-columns: 1fr; } .read-cal { max-width: 280px; } }
+.bigrow.read-strip { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); align-items: start; }
+@media (max-width: 700px) { .bigrow.read-strip { grid-template-columns: 1fr; } }
 /* herstel: tabjes Vandaag / Trends / Lezen */
 .subseg { margin: 0 0 22px; }
 .subseg button { font-size: 1rem; padding: 6px 16px; }
@@ -3027,7 +3029,7 @@ button.fact { cursor: pointer; } button.fact:hover { border-color: var(--terra);
       const cmp = upd28 >= 8 && rA !== null && tA !== null && past.filter((d) => d.rest).length >= 3
         ? `Op rustdagen las je gemiddeld <b>${nf(rA)}</b> pagina's, op trainingsdagen <b>${nf(tA)}</b>.`
         : `Je werkte je voortgang ${upd28 === 1 ? 'één keer' : `${nf(upd28)} keer`} bij in deze 4 weken, dus de verdeling per dag is een schatting. Werk hem vaker bij, bijvoorbeeld na elke leessessie, dan kun je rust- en trainingsdagen vergelijken.`;
-      stripHtml += `<div class="bigrow"><div><div class="big">${nf(week)}<small>pagina's</small></div><p class="note">gelezen in de afgelopen 7 dagen. ${cmp}</p></div>
+      stripHtml += `<div class="bigrow read-strip"><div><div class="big">${nf(week)}<small>pagina's</small></div><p class="note">gelezen in de afgelopen 7 dagen. ${cmp}</p></div>
         <div><svg viewBox="0 0 300 74" preserveAspectRatio="none" aria-hidden="true">${bars}</svg><p class="note">Laatste 4 weken. Groen is een rustdag, grijs een trainingsdag. Pagina's tussen twee updates zijn gelijk over die dagen verdeeld.</p></div></div>`;
     }
 
